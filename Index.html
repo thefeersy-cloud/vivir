@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>СИСТЕМА</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            background-color: black;
+            color: #0f0;
+            font-family: 'Courier New', monospace, 'Courier';
+            padding: 15px;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+        }
+        
+        #console {
+            white-space: pre-wrap;
+            text-align: center;
+            font-size: clamp(14px, 4vw, 18px);
+            line-height: 1.4;
+            max-width: 100%;
+            overflow-wrap: break-word;
+        }
+        
+        .cursor {
+            animation: blink 1s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+        
+        .morse-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+        }
+        
+        .morse-letter {
+            position: absolute;
+            color: #0f0;
+            font-family: 'Courier New', monospace;
+            font-size: clamp(16px, 5vw, 24px);
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: none;
+            text-shadow: 0 0 5px #0f0;
+        }
+        
+        /* Стили для мобильной ориентации */
+        @media (max-height: 600px) {
+            body {
+                padding: 10px;
+            }
+            #console {
+                font-size: clamp(12px, 3vw, 16px);
+            }
+        }
+        
+        /* Предотвращение выделения текста на мобильных */
+        .no-select {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="no-select">
+    <div id="console"></div>
+    <div class="morse-overlay" id="morseOverlay"></div>
+
+    <script>
+        // Морзе код для "страна" и "свобода"
+        const morseCodes = {
+            'страна': '... - .-. .- -. .-', // S T R A N A
+            'свобода': '... -... --- -... --- -.. .-' // S V O B O D A
+        };
+
+        // Текущее морзе слово
+        let currentMorseWord = 'страна';
+        let morseInterval;
+        let inactivityTimer;
+        let isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+        // Элементы DOM
+        const consoleElem = document.getElementById('console');
+        const morseOverlay = document.getElementById('morseOverlay');
+
+        // Текст для консоли (адаптирован для мобильных)
+        const consoleText = `СИСТЕМА: Подключение установлено...
+Проверка пользователя... НАБЛЮДАТЕЛЬ_74B
+Статус: НЕ ЗАЩИЩЕН.
+Обнаружено сканирование сети...
+Для доступа к протоколу 
+обновите страницу из 
+безопасной сети.
+
+[Сессия завершена]`;
+
+        // Функция для создания элементов морзянки с учетом мобильных устройств
+        function textToMorseElements(text) {
+            morseOverlay.innerHTML = '';
+            const letters = text.split('');
+            
+            letters.forEach((letter, index) => {
+                if (letter === ' ') return; // Пропускаем пробелы
+                
+                const letterElem = document.createElement('div');
+                letterElem.className = 'morse-letter';
+                letterElem.textContent = letter;
+                
+                // Для мобильных устройств используем более безопасные позиции
+                // чтобы не перекрывать основной текст
+                let left, top;
+                
+                if (isMobile) {
+                    // На мобильных размещаем по краям экрана
+                    const side = Math.random() > 0.5 ? 'left' : 'right';
+                    left = side === 'left' ? 
+                        Math.random() * 20 + 5 : // 5-25% слева
+                        Math.random() * 20 + 75; // 75-95% справа
+                    
+                    top = Math.random() * 70 + 15; // 15-85% сверху
+                } else {
+                    // На десктопе можно более случайное размещение
+                    left = Math.random() * 80 + 10;
+                    top = Math.random() * 80 + 10;
+                }
+                
+                letterElem.style.left = left + '%';
+                letterElem.style.top = top + '%';
+                
+                morseOverlay.appendChild(letterElem);
+            });
+        }
+
+        // Функция для мигания морзянки
+        function startMorseBlink() {
+            const elements = morseOverlay.children;
+            if (elements.length === 0) return;
+            
+            let currentElement = Math.floor(Math.random() * elements.length);
+            let blinkCount = 0;
+            const maxBlinks = elements.length * 2; // Количество миганий перед сменой паттерна
+
+            function blinkNext() {
+                if (blinkCount >= maxBlinks) {
+                    // Перемешиваем элементы для нового цикла
+                    Array.from(elements).forEach(el => {
+                        if (isMobile) {
+                            const side = Math.random() > 0.5 ? 'left' : 'right';
+                            const left = side === 'left' ? 
+                                Math.random() * 20 + 5 : 
+                                Math.random() * 20 + 75;
+                            const top = Math.random() * 70 + 15;
+                            el.style.left = left + '%';
+                            el.style.top = top + '%';
+                        } else {
+                            el.style.left = Math.random() * 80 + 10 + '%';
+                            el.style.top = Math.random() * 80 + 10 + '%';
+                        }
+                    });
+                    blinkCount = 0;
+                }
+
+                // Выбираем случайный элемент
+                currentElement = Math.floor(Math.random() * elements.length);
+                const element = elements[currentElement];
+                
+                // Случайная задержка между миганиями
+                const delay = Math.random() * 3000 + 2000;
+                
+                setTimeout(() => {
+                    element.style.opacity = '1';
+                    
+                    setTimeout(() => {
+                        element.style.opacity = '0';
+                        blinkCount++;
+                        blinkNext();
+                    }, 500); // Длительность видимости
+                    
+                }, delay);
+            }
+
+            blinkNext();
+        }
+
+        // Функция для перенаправления через 20 минут бездействия
+        function startInactivityTimer() {
+            clearTimeout(inactivityTimer);
+            inactivityTimer = setTimeout(() => {
+                // Перенаправление на "второй акт" - следующий сайт
+                window.location.href = 'https://au2Lk092.html';
+            }, 5000); // 20 минут
+        }
+
+        // Сброс таймера бездействия
+        function resetInactivityTimer() {
+            startInactivityTimer();
+        }
+
+        // Обработчики событий для сброса таймера (мобильные + десктоп)
+        const events = ['mousemove', 'keypress', 'click', 'scroll', 'touchstart', 'touchmove', 'touchend'];
+        events.forEach(event => {
+            document.addEventListener(event, resetInactivityTimer, { passive: true });
+        });
+
+        // Функция печатания текста
+        function typeWriter(text, element, speed = 50) {
+            let i = 0;
+            element.innerHTML = '';
+            
+            function type() {
+                if (i < text.length) {
+                    element.innerHTML = text.substring(0, i + 1) + '<span class="cursor">|</span>';
+                    i++;
+                    setTimeout(type, speed);
+                } else {
+                    // После завершения печати запускаем морзянку
+                    textToMorseElements(currentMorseWord.split('').join(' '));
+                    setTimeout(() => {
+                        startMorseBlink();
+                    }, 1000);
+                }
+            }
+            type();
+        }
+
+        // Предотвращение масштабирования на мобильных (опционально)
+        document.addEventListener('touchstart', function(e) {
+            if (e.touches.length > 1) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        let lastTouchEnd = 0;
+        document.addEventListener('touchend', function(e) {
+            const now = (new Date()).getTime();
+            if (now - lastTouchEnd <= 300) {
+                e.preventDefault();
+            }
+            lastTouchEnd = now;
+        }, false);
+
+        // Инициализация при загрузке страницы
+        window.onload = function() {
+            // Печатаем основной текст
+            typeWriter(consoleText, consoleElem, 30);
+            
+            // Запускаем таймер бездействия
+            startInactivityTimer();
+
+            // Периодическое обновление морзянки
+            setInterval(() => {
+                textToMorseElements(currentMorseWord.split('').join(' '));
+            }, 45000); // Каждые 45 секунд
+        };
+
+        // Функция для проверки VPN
+        function checkVPN() {
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.has('vpn')) {
+                // Логика для VPN-пользователей
+                console.log('VPN detected');
+            }
+        }
+
+        // Запускаем проверку VPN
+        setTimeout(checkVPN, 1000);
+    </script>
+</body>
+</html>
